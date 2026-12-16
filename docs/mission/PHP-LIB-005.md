@@ -1,5 +1,9 @@
 # PHP-LIB-005 — GouveaTech Security
 
+> Atualização: o cadastro externo foi concluído. A homologação pública e o
+> encerramento estão registrados em [PHP-LIB-005-FINAL.md](PHP-LIB-005-FINAL.md).
+> A pendência abaixo descreve apenas o estado histórico da missão inicial.
+
 ## Objetivo
 
 Criar e homologar um toolkit PHP de segurança independente de framework, com
