@@ -9,13 +9,15 @@ versão v0.1.0**; a API pública ainda pode mudar antes da versão estável 1.0.
 
 ## Instalação
 
+Depois que o cadastro no Packagist estiver ativo, instale com:
+
 ```sh
 composer require gouveatech/security
 ```
 
-A distribuição pública planejada é pelo Packagist. A extensão `ext-hash` é
-obrigatória; `ext-session` só é necessária para o armazenamento CSRF baseado em
-sessão PHP.
+A página do pacote é <https://packagist.org/packages/gouveatech/security>.
+A extensão `ext-hash` é obrigatória; `ext-session` só é necessária para o
+armazenamento CSRF baseado em sessão PHP.
 
 ## Recursos
 

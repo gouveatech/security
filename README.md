@@ -9,12 +9,15 @@ API may change before a stable 1.0 release.
 
 ## Installation
 
+After the Packagist listing is active, install with:
+
 ```sh
 composer require gouveatech/security
 ```
 
-The intended public installation is through Packagist. PHP's `ext-hash` is
-required; `ext-session` is needed only for the native session-backed CSRF store.
+The package page is <https://packagist.org/packages/gouveatech/security>.
+PHP's `ext-hash` is required; `ext-session` is needed only for the native
+session-backed CSRF store.
 
 ## Features
 
