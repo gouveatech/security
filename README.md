@@ -9,7 +9,7 @@ API may change before a stable 1.0 release.
 
 ## Installation
 
-After the Packagist listing is active, install with:
+Install the official package from Packagist:
 
 ```sh
 composer require gouveatech/security

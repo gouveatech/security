@@ -9,7 +9,7 @@ versão v0.1.0**; a API pública ainda pode mudar antes da versão estável 1.0.
 
 ## Instalação
 
-Depois que o cadastro no Packagist estiver ativo, instale com:
+Instale o pacote oficial pelo Packagist:
 
 ```sh
 composer require gouveatech/security
