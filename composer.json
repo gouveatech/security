@@ -1,0 +1,52 @@
+{
+  "name": "gouveatech/security",
+  "description": "A lightweight, framework-agnostic PHP security toolkit with CSRF protection, secure tokens, password hashing, cryptographic helpers and HTTP security headers. Built on native PHP security primitives with zero runtime dependencies.",
+  "type": "library",
+  "license": "MIT",
+  "keywords": [
+    "security",
+    "csrf",
+    "tokens",
+    "password-hashing",
+    "hmac",
+    "http-headers",
+    "cookies"
+  ],
+  "require": {
+    "php": "^8.1",
+    "ext-hash": "*"
+  },
+  "suggest": {
+    "ext-session": "Required only when using the native PHP session CSRF token store."
+  },
+  "require-dev": {
+    "phpstan/phpstan": "^2.1",
+    "phpunit/phpunit": "^10.5"
+  },
+  "autoload": {
+    "psr-4": {
+      "GouveaTech\\Security\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "GouveaTech\\Security\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit",
+    "analyse": "phpstan analyse --configuration=phpstan.neon",
+    "check": [
+      "@validate-metadata",
+      "@test",
+      "@analyse"
+    ],
+    "validate-metadata": "composer validate --strict"
+  },
+  "config": {
+    "sort-packages": true,
+    "allow-plugins": {}
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true
+}
