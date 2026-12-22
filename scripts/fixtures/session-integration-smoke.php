@@ -190,20 +190,23 @@ final class SmokeMembership implements TenantMembershipProviderInterface
 function check(bool $condition, string $label): void
 {
     if (!$condition) {
-        fwrite(STDERR, "FAILED: {$label}\n");
-        exit(1);
+        // An exception, not exit(): the finally block below must still delete the database.
+        throw new RuntimeException('FAILED: ' . $label);
     }
     echo "ok  {$label}\n";
 }
 
 $path = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'gt-security-session-' . bin2hex(random_bytes(6)) . '.sqlite';
-$connection = Connection::connect(ConnectionConfig::sqlite($path));
-foreach (PdoSessionSchema::statements('sqlite') as $statement) {
-    $connection->executeStatement($statement);
-}
-$failures = [];
 
-try {
+// Everything that holds the connection lives inside this function, so the file can be deleted afterwards
+// (Windows refuses to delete a file that is still open).
+$run = static function (string $path): void {
+    $connection = Connection::connect(ConnectionConfig::sqlite($path));
+    foreach (PdoSessionSchema::statements('sqlite') as $statement) {
+        $connection->executeStatement($statement);
+    }
+    $failures = [];
+
     $tenants = new TenantScope();
     $psr17 = new Psr17Factory();
     $configuration = new SessionConfiguration(name: COOKIE);
@@ -355,9 +358,22 @@ try {
     check($encrypted, 'session payloads are encrypted at rest');
     check($failures === [], 'no unexpected server error' . ($failures === [] ? '' : ': ' . implode(' | ', $failures)));
     $application->shutdown();
+};
+
+$exit = 0;
+try {
+    $run($path);
+} catch (Throwable $failure) {
+    fwrite(STDERR, $failure->getMessage() . "\n");
+    $exit = 1;
 } finally {
-    unset($connection, $application, $http, $kernel);
     gc_collect_cycles();
-    @unlink($path);
+    if (is_file($path) && !unlink($path)) {
+        fwrite(STDERR, "The temporary database could not be deleted: {$path}\n");
+        $exit = 1;
+    }
+}
+if ($exit !== 0) {
+    exit($exit);
 }
 echo "session integration ok\n";

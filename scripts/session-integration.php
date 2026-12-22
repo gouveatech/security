@@ -23,6 +23,12 @@ $work = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'gt-security-session-' . bin2
 if (!mkdir($work . DIRECTORY_SEPARATOR . 'app', 0700, true)) {
     failCheck('Could not create the consumer directory.');
 }
+// failCheck() exits, which skips finally blocks; shutdown functions still run.
+register_shutdown_function(static function () use ($work): void {
+    if (is_dir($work)) {
+        removeTree($work);
+    }
+});
 
 try {
     $repositories = [];
