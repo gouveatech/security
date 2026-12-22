@@ -38,7 +38,9 @@ middleware.
 `RequestBody` (internal) reads at most `maxInspectedBodyBytes` from a seekable body and restores the stream
 position. It mirrors PHP's name handling for urlencoded bodies (leading spaces dropped, `.` and space turned into
 `_`, `name[...]` filed under `name`) and lists the top-level keys of a JSON object, duplicates included, before
-`json_decode()` discards them.
+`json_decode()` discards them. When raw urlencoded or JSON bytes are available, those bytes decide the token;
+conflicting parsed data is refused instead of being accepted as a fallback. A duplicate or comma-joined
+`Content-Type` is ambiguous and refused. Non-seekable and over-limit bodies still rely on the parsed body.
 
 ## CORS
 
@@ -59,6 +61,10 @@ All fields are validated printable ASCII without line breaks, so the layout is u
 list of raw `name=value` pairs, sorted by byte value, excluding the `gt_` parameters. Verification parses the
 URL with the same canonical rules, looks up the key by identifier, compares the signature with
 `hash_equals()`, and only then checks the expiry against the injected clock.
+
+`SigningKey` keeps its secret outside exported object properties, so PHP's `var_export()` representation does not
+include key material. This does not protect against arbitrary reflection, process-memory inspection or a compromised
+runtime; keys still belong in protected application configuration.
 
 ## Design decisions
 

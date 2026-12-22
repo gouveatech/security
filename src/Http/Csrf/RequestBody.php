@@ -17,11 +17,20 @@ final class RequestBody
     private bool $read = false;
     private ?string $contents = null;
     private readonly string $mediaType;
+    private readonly bool $ambiguousMediaType;
 
     public function __construct(private readonly ServerRequestInterface $request, private readonly int $limit)
     {
-        $type = $request->getHeaderLine('Content-Type');
+        $types = $request->getHeader('Content-Type');
+        $type = $types[0] ?? '';
+        $mediaPart = trim(explode(';', $type, 2)[0]);
+        $this->ambiguousMediaType = count($types) > 1 || str_contains($mediaPart, ',');
         $this->mediaType = strtolower(trim(explode(';', $type, 2)[0]));
+    }
+
+    public function hasAmbiguousMediaType(): bool
+    {
+        return $this->ambiguousMediaType;
     }
 
     public function isUrlEncoded(): bool

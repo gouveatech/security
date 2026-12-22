@@ -125,6 +125,19 @@ final class CsrfMiddlewareTest extends TestCase
         }
     }
 
+    public function testInspectableUrlEncodedBodyMustAgreeWithTheParsedBody(): void
+    {
+        $other = $this->protector->issueToken();
+        $this->assertRefused(
+            CsrfFailureReason::Ambiguous,
+            $this->form('POST', '_token=' . $this->token)->withParsedBody(['_token' => $other]),
+        );
+        $this->assertRefused(
+            CsrfFailureReason::Ambiguous,
+            $this->form('POST', 'name=synthetic')->withParsedBody(['_token' => $this->token]),
+        );
+    }
+
     public function testDuplicateJsonKeysAreFoundBeforeDecodingKeepsTheLastOne(): void
     {
         $other = $this->protector->issueToken();
@@ -133,6 +146,44 @@ final class CsrfMiddlewareTest extends TestCase
         // Nested keys and string values that look like the field are not top-level duplicates.
         $this->assertPasses($this->json('POST', '{"meta":{"_token":"x"},"note":"\"_token\":","_token":"' . $this->token . '"}'));
         $this->assertPasses($this->json('POST', "{ \"_token\" :\n\"" . $this->token . '" }', 'application/problem+json'));
+    }
+
+    public function testInspectableJsonBodyDoesNotFallBackToDivergentParsedData(): void
+    {
+        $emptyObject = $this->json('POST', '{}')->withParsedBody(['_token' => $this->token]);
+        $this->assertRefused(CsrfFailureReason::Missing, $emptyObject);
+
+        $malformed = $this->json('POST', '{ invalid json')->withParsedBody(['_token' => $this->token]);
+        $this->assertRefused(CsrfFailureReason::Ambiguous, $malformed);
+    }
+
+    public function testConflictingContentTypeHeadersAreAmbiguous(): void
+    {
+        $request = $this->json('POST', '{}')
+            ->withHeader('Content-Type', ['application/json', 'application/x-www-form-urlencoded'])
+            ->withParsedBody(['_token' => $this->token]);
+
+        $this->assertRefused(CsrfFailureReason::Ambiguous, $request);
+    }
+
+    public function testInaccessibleParsedBodyPropertiesAreRejectedWithoutThrowing(): void
+    {
+        $parsed = new class ($this->token) {
+            private string $_token;
+
+            public function __construct(string $token)
+            {
+                $this->_token = $token;
+            }
+
+            public function value(): string
+            {
+                return $this->_token;
+            }
+        };
+
+        self::assertSame($this->token, $parsed->value());
+        $this->assertRefused(CsrfFailureReason::Ambiguous, $this->request('POST')->withParsedBody($parsed));
     }
 
     public function testTokensInTheQueryStringAreRefused(): void

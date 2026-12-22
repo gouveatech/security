@@ -5,16 +5,21 @@ declare(strict_types=1);
 namespace GouveaTech\Security\SignedUrl;
 
 use GouveaTech\Security\Crypto\Hmac;
+use Closure;
 use InvalidArgumentException;
 use LogicException;
 
 /** HMAC key of signed URLs. The identifier travels in the URL ("gt_kid"); the secret never leaves the server. */
 final class SigningKey
 {
+    /** @var Closure(): string */
+    private readonly Closure $secretProvider;
+
     public function __construct(
         public readonly string $id,
-        #[\SensitiveParameter] private readonly string $secret,
+        #[\SensitiveParameter] string $secret,
     ) {
+        $this->secretProvider = static fn (): string => $secret;
         if (preg_match('/\A[A-Za-z0-9._-]{1,64}\z/D', $id) !== 1) {
             throw new InvalidArgumentException('Signing key identifiers must match [A-Za-z0-9._-]{1,64}.');
         }
@@ -26,7 +31,7 @@ final class SigningKey
     /** @internal */
     public function secret(): string
     {
-        return $this->secret;
+        return ($this->secretProvider)();
     }
 
     /** @return array{id: string, secret: string} */

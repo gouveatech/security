@@ -59,10 +59,12 @@ state-changing. It reads the token from one header, the parsed form field and
 the top-level JSON field. A token present in several sources must be identical;
 repeated values in one source, arrays and non-strings are refused. PHP's body
 parser and `json_decode()` keep only the last duplicate, so the middleware scans
-the raw body for duplicates first when the stream is seekable and within
-`maxInspectedBodyBytes`. It cannot do so for multipart bodies, non-seekable
-streams or larger bodies; there the parsed value decides and must itself be a
-valid token, so an attacker still needs a valid token.
+the raw body when the stream is seekable and within `maxInspectedBodyBytes`.
+For inspectable urlencoded and JSON bodies, raw bytes are authoritative and
+disagreement with a parsed form token is refused. Invalid JSON and conflicting
+`Content-Type` fields fail closed. It cannot inspect multipart bodies,
+non-seekable streams or larger bodies; there the parsed value decides and must
+itself be a valid token, so an attacker still needs a valid token.
 
 A `GET`/`HEAD`/`OPTIONS` request carrying `_method` or an override header is
 refused, because an override layer running later could turn it into a
@@ -87,7 +89,8 @@ reading responses in browsers, not sending requests.
 ## Signed URLs
 
 The canonical form rejects every encoding with more than one reading: fragments,
-backslashes, dot segments, encoded unreserved characters, lower-case escapes,
+backslashes, dot segments, encoded percent signs (which could introduce a second
+decoding layer), encoded unreserved characters, lower-case escapes,
 `%2F` and `%5C` in the path, control characters, `+` in the query, value-less
 parameters, and duplicates after decoding or after PHP's name mangling. Purpose
 and tenant are signed but not written into the URL, so a URL checked for

@@ -70,6 +70,9 @@ final class CsrfMiddleware implements MiddlewareInterface
     {
         $method = strtoupper($request->getMethod());
         $body = new RequestBody($request, $this->options->maxInspectedBodyBytes);
+        if ($body->hasAmbiguousMediaType()) {
+            return CsrfFailureReason::Ambiguous;
+        }
 
         if (in_array($method, $this->options->safeMethods, true)) {
             return $this->carriesMethodOverride($request, $body) ? CsrfFailureReason::MethodOverrideOnSafeMethod : null;
@@ -131,24 +134,45 @@ final class CsrfMiddleware implements MiddlewareInterface
 
     private function formToken(ServerRequestInterface $request, RequestBody $body): string|CsrfFailureReason|null
     {
+        if ($body->isJson()) {
+            return null;
+        }
+
         $field = $this->options->formField;
         $parsed = $request->getParsedBody();
         $raw = $body->isUrlEncoded() ? $body->contents() : null;
-        if ($raw !== null && RequestBody::countUrlEncoded($raw, $field) > 1) {
-            return CsrfFailureReason::Ambiguous;
+        if ($raw !== null) {
+            $count = RequestBody::countUrlEncoded($raw, $field);
+            if ($count > 1) {
+                return CsrfFailureReason::Ambiguous;
+            }
+            $rawToken = $count === 1 ? RequestBody::urlEncodedValue($raw, $field) : null;
+            $parsedToken = self::parsedFormToken($parsed, $field);
+            if ($parsedToken instanceof CsrfFailureReason) {
+                return $parsedToken;
+            }
+            if ($parsedToken !== null && $parsedToken !== $rawToken) {
+                return CsrfFailureReason::Ambiguous;
+            }
+
+            return $rawToken;
         }
 
+        return self::parsedFormToken($parsed, $field);
+    }
+
+    private static function parsedFormToken(mixed $parsed, string $field): string|CsrfFailureReason|null
+    {
         if (is_array($parsed) && array_key_exists($field, $parsed)) {
             return is_string($parsed[$field]) ? $parsed[$field] : CsrfFailureReason::Ambiguous;
         }
         if (is_object($parsed) && property_exists($parsed, $field)) {
-            $value = $parsed->{$field};
+            $visible = get_object_vars($parsed);
+            if (!array_key_exists($field, $visible)) {
+                return CsrfFailureReason::Ambiguous;
+            }
 
-            return is_string($value) ? $value : CsrfFailureReason::Ambiguous;
-        }
-        if ($raw !== null && ($parsed === null || $parsed === [])) {
-            // The body was not parsed by an earlier layer: read the single occurrence ourselves.
-            return RequestBody::urlEncodedValue($raw, $field);
+            return is_string($visible[$field]) ? $visible[$field] : CsrfFailureReason::Ambiguous;
         }
 
         return null;
@@ -158,7 +182,6 @@ final class CsrfMiddleware implements MiddlewareInterface
     {
         $field = $this->options->jsonField;
         $raw = $body->contents();
-        $decoded = null;
         if ($raw !== null) {
             $keys = RequestBody::topLevelJsonKeys($raw);
             if ($keys !== null && count(array_keys($keys, $field, true)) > 1) {
@@ -167,18 +190,21 @@ final class CsrfMiddleware implements MiddlewareInterface
             try {
                 $decoded = json_decode($raw, true, 64, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
             } catch (Throwable) {
-                $decoded = null;
+                return CsrfFailureReason::Ambiguous;
             }
+            if (!is_array($decoded) || array_is_list($decoded) || !array_key_exists($field, $decoded)) {
+                return null;
+            }
+
+            return is_string($decoded[$field]) ? $decoded[$field] : CsrfFailureReason::Ambiguous;
         }
-        if (!is_array($decoded)) {
-            $parsed = $request->getParsedBody();
-            $decoded = is_array($parsed) ? $parsed : null;
-        }
-        if ($decoded === null || array_is_list($decoded) || !array_key_exists($field, $decoded)) {
+
+        $parsed = $request->getParsedBody();
+        if (!is_array($parsed) || !array_key_exists($field, $parsed)) {
             return null;
         }
 
-        return is_string($decoded[$field]) ? $decoded[$field] : CsrfFailureReason::Ambiguous;
+        return is_string($parsed[$field]) ? $parsed[$field] : CsrfFailureReason::Ambiguous;
     }
 
     private function carriesMethodOverride(ServerRequestInterface $request, RequestBody $body): bool
@@ -195,12 +221,18 @@ final class CsrfMiddleware implements MiddlewareInterface
             return true;
         }
         $parsed = $request->getParsedBody();
-        if ((is_array($parsed) && array_key_exists($field, $parsed)) || (is_object($parsed) && property_exists($parsed, $field))) {
+        if (self::parsedBodyHasField($parsed, $field)) {
             return true;
         }
         $raw = $body->isUrlEncoded() ? $body->contents() : null;
 
         return $raw !== null && RequestBody::countUrlEncoded($raw, $field) > 0;
+    }
+
+    private static function parsedBodyHasField(mixed $parsed, string $field): bool
+    {
+        return (is_array($parsed) && array_key_exists($field, $parsed))
+            || (is_object($parsed) && property_exists($parsed, $field));
     }
 
     private function isCrossSite(ServerRequestInterface $request): bool

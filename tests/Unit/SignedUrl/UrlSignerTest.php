@@ -141,6 +141,8 @@ final class UrlSignerTest extends TestCase
         yield 'lower-case escape' => ['/a%2f?' . $suffix];
         yield 'encoded slash in path' => ['/a%2Fb?' . $suffix];
         yield 'encoded backslash' => ['/a%5Cb?' . $suffix];
+        yield 'double-encoded path delimiters' => ['/a%252F..%252Fadmin?' . $suffix];
+        yield 'double-encoded query delimiters' => ['/a?q=x%2526gt_sig%253Dfake&' . $suffix];
         yield 'encoded control' => ['/a%00?' . $suffix];
         yield 'invalid escape' => ['/a%zz?' . $suffix];
         yield 'dot segment' => ['/a/../b?' . $suffix];
@@ -228,6 +230,7 @@ final class UrlSignerTest extends TestCase
 
     public function testKeysValidateAndNeverRevealTheirSecret(): void
     {
+        self::assertStringNotContainsString(str_repeat("\x01", 32), var_export($this->key, true));
         self::assertStringNotContainsString(str_repeat("\x01", 32), print_r($this->key, true));
         ob_start();
         var_dump($this->key);

@@ -189,6 +189,7 @@ final class CorsMiddlewareTest extends TestCase
         yield 'null origin' => [static fn (): CorsPolicy => new CorsPolicy(['null'])];
         yield 'origin with path' => [static fn (): CorsPolicy => new CorsPolicy(['https://app.example.test/'])];
         yield 'upper-case origin' => [static fn (): CorsPolicy => new CorsPolicy(['https://App.example.test'])];
+        yield 'malformed IPv6 origin' => [static fn (): CorsPolicy => new CorsPolicy(['https://[::::]'])];
         yield 'default port' => [static fn (): CorsPolicy => new CorsPolicy(['https://app.example.test:443'])];
         yield 'other scheme' => [static fn (): CorsPolicy => new CorsPolicy(['ftp://app.example.test'])];
         yield 'empty list' => [static fn (): CorsPolicy => new CorsPolicy([])];
@@ -213,6 +214,13 @@ final class CorsMiddlewareTest extends TestCase
     {
         $policy = new CorsPolicy([self::APP], exposedHeaders: ['Content-Type', 'X-Total-Count']);
         self::assertSame(['X-Total-Count'], $policy->exposedHeaders);
+    }
+
+    public function testCanonicalIpv6OriginIsAccepted(): void
+    {
+        $policy = new CorsPolicy(['https://[2001:db8::1]']);
+
+        self::assertTrue($policy->allowsOrigin('https://[2001:db8::1]'));
     }
 
     private function policy(): CorsPolicy

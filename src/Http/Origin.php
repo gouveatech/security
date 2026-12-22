@@ -21,6 +21,9 @@ final class Origin
             return false;
         }
         $host = $match[2];
+        if ($host[0] === '[' && filter_var(substr($host, 1, -1), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+            return false;
+        }
         if ($host[0] !== '[' && (str_starts_with($host, '.') || str_ends_with($host, '.') || str_contains($host, '..'))) {
             return false;
         }

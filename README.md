@@ -124,12 +124,13 @@ refuses, with a generic `403` that is never cached:
 optional `Origin` check (`checkOrigin: true`, plus `trustedOrigins`). Pass
 `onFailure` to build your own refusal response from a `CsrfFailureReason`.
 
-Duplicate parameters are detected in the raw body when it is seekable and at
-most `maxInspectedBodyBytes` long (1 MiB by default), for urlencoded and JSON
-bodies. For multipart bodies, non-seekable streams or larger bodies, the only
-view is the parsed body, in which PHP has already kept the last duplicate; that
-value must still be a valid token. CSRF tokens are not consumed: this is CSRF
-protection, not idempotency or replay protection.
+For seekable urlencoded and JSON bodies within `maxInspectedBodyBytes` (1 MiB
+by default), the raw body is authoritative: duplicate or malformed JSON token
+fields are refused, and a parsed token that disagrees with the raw form token
+is refused. Conflicting `Content-Type` headers are also refused. For multipart
+bodies, non-seekable streams or larger bodies, duplicate inspection is not
+possible and the parsed token must still be valid. CSRF tokens are not
+consumed: this is CSRF protection, not idempotency or replay protection.
 
 ### CORS middleware (PSR-15)
 
@@ -177,8 +178,9 @@ if (!$status->isValid()) { /* 403, or 410 for VerificationStatus::Expired */ }
 The HMAC-SHA256 signature covers the method, path, every query parameter, the
 purpose, the tenant, the expiry, the key identifier and, with `bindHost`, the
 scheme and host. Purpose and tenant are not written into the URL. URLs must be
-canonical: no fragment, dot segments, backslash, `+` in the query, lower-case
-or needless percent-encoding, `%2F` in the path, value-less or duplicate
+canonical: no fragment, dot segments, backslash, encoded `%` (to prevent a second
+URL-decoding layer), `+` in the query, lower-case or needless percent-encoding,
+`%2F` in the path, value-less or duplicate
 parameters (including names PHP would merge, such as `a.b` and `a_b`).
 Parameters starting with `gt_` are reserved. A signed URL can be used any
 number of times until it expires; single use needs a shared store with atomic

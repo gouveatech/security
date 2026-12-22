@@ -19,9 +19,10 @@ use Psr\Http\Message\RequestInterface;
  * URL; a URL checked for another purpose or tenant fails as InvalidSignature.
  *
  * URLs must be canonical so that one URL has exactly one reading: printable ASCII, no fragment, no backslash,
- * no dot segments, upper-case percent-encoding only where needed (an encoded unreserved character, "%2F" or
+ * no dot segments, upper-case percent-encoding only where needed (an encoded unreserved character, "%", "%2F" or
  * "%5C" in the path, or a control character is refused), no "+" in the query, no empty or value-less query
- * parameters, and no parameter that PHP would file under the same name as another one.
+ * parameters, and no parameter that PHP would file under the same name as another one. Encoded percent is refused
+ * to prevent a later URL decoder from reinterpreting a second encoding layer.
  *
  * A signed URL can be used any number of times until it expires. Single use needs a shared store with atomic
  * consumption, which this class does not provide.
@@ -269,7 +270,7 @@ final class UrlSigner
                 return false;
             }
             $byte = chr((int) hexdec($code));
-            if (preg_match(self::UNRESERVED, $byte) === 1 || ord($byte) < 0x20 || ord($byte) === 0x7F || in_array('%' . $code, $forbidden, true)) {
+            if (preg_match(self::UNRESERVED, $byte) === 1 || $byte === '%' || ord($byte) < 0x20 || ord($byte) === 0x7F || in_array('%' . $code, $forbidden, true)) {
                 return false;
             }
             $offset = $position + 3;

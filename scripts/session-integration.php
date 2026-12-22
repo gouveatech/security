@@ -3,21 +3,37 @@
 declare(strict_types=1);
 
 /**
- * Cross-candidate integration: installs the committed HEAD of this package and of a gouveatech/session checkout
+ * Cross-candidate integration: installs the committed HEAD of this package and the pinned gouveatech/session commit
  * (both as version 0.1.1, from `git archive`, honouring export-ignore) in a fresh Composer project together with
  * the published Core, HTTP, MVC, Authentication, Authorization, Multitenant, DataLayer, Persistence, Cache and
- * Encryption releases from Packagist, then runs scripts/fixtures/session-integration-smoke.php with the default
+ * Encryption and Form Builder releases from Packagist, then runs scripts/fixtures/session-integration-smoke.php with the default
  * and the authoritative class map autoloader.
- * Usage: php scripts/session-integration.php <path to a gouveatech/session checkout>
+ * Usage: php scripts/session-integration.php <path to a gouveatech/session checkout> <pinned full commit SHA>
  */
 
 require __DIR__ . '/support.php';
 
 $root = dirname(__DIR__);
 $sessionRoot = $argv[1] ?? '';
-if ($sessionRoot === '' || !is_file($sessionRoot . '/composer.json')) {
-    failCheck('Usage: php scripts/session-integration.php <path to a gouveatech/session checkout>');
+const SESSION_CANDIDATE_SHA = '12b3f964befa51eaf31ab8ce37993c92666e236f';
+$sessionSha = $argv[2] ?? '';
+if ($sessionRoot === '' || !is_dir($sessionRoot) || preg_match('/\A[0-9a-f]{40}\z/D', $sessionSha) !== 1) {
+    failCheck('Usage: php scripts/session-integration.php <path to a gouveatech/session checkout> <pinned full commit SHA>');
 }
+if ($sessionSha !== SESSION_CANDIDATE_SHA) {
+    failCheck('The supplied Session commit does not match the audit-approved candidate SHA.');
+}
+[$code, $sessionCommit] = runCommand(['git', 'rev-parse', '--verify', $sessionSha . '^{commit}'], $sessionRoot);
+if ($code !== 0 || trim($sessionCommit) !== $sessionSha) {
+    failCheck('The pinned Session candidate commit is not available in the supplied checkout.', $sessionCommit);
+}
+[$code, $securityCommit] = runCommand(['git', 'rev-parse', '--verify', 'HEAD'], $root);
+if ($code !== 0 || preg_match('/\A[0-9a-f]{40}\z/D', trim($securityCommit)) !== 1) {
+    failCheck('The Security candidate commit could not be resolved.', $securityCommit);
+}
+$securitySha = trim($securityCommit);
+echo 'pinned Session candidate ', $sessionSha, "\n";
+echo 'Security candidate ', $securitySha, "\n";
 
 $work = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'gt-security-session-' . bin2hex(random_bytes(4));
 if (!mkdir($work . DIRECTORY_SEPARATOR . 'app', 0700, true)) {
@@ -32,13 +48,17 @@ register_shutdown_function(static function () use ($work): void {
 
 try {
     $repositories = [];
-    foreach (['security' => $root, 'session' => $sessionRoot] as $label => $directory) {
+    foreach (['security' => [$root, $securitySha], 'session' => [$sessionRoot, $sessionSha]] as $label => [$directory, $commit]) {
         $zip = $work . DIRECTORY_SEPARATOR . $label . '.zip';
-        [$code, $out] = runCommand(['git', 'archive', '--format=zip', '--prefix=' . $label . '/', '--output=' . $zip, 'HEAD'], $directory);
+        [$code, $out] = runCommand(['git', 'archive', '--format=zip', '--prefix=' . $label . '/', '--output=' . $zip, $commit], $directory);
         if ($code !== 0 || !is_file($zip)) {
             failCheck("git archive of {$label} failed", $out);
         }
-        $metadata = json_decode((string) file_get_contents($directory . '/composer.json'), true, 512, JSON_THROW_ON_ERROR);
+        [$code, $metadataJson] = runCommand(['git', 'show', $commit . ':composer.json'], $directory);
+        if ($code !== 0) {
+            failCheck("composer.json for {$label} candidate commit could not be read", $metadataJson);
+        }
+        $metadata = json_decode($metadataJson, true, 512, JSON_THROW_ON_ERROR);
         if (!is_array($metadata) || !is_string($metadata['name'] ?? null)) {
             failCheck("{$label}/composer.json is not a package definition");
         }
@@ -63,6 +83,7 @@ try {
             'gouveatech/core' => '^0.1.0',
             'gouveatech/datalayer' => '^0.2.0',
             'gouveatech/encryption' => '^0.1.0',
+            'gouveatech/form-builder' => '^0.1.0',
             'gouveatech/http' => '^0.1.0',
             'gouveatech/multitenant' => '^0.1.0',
             'gouveatech/mvc' => '^0.1.0',
@@ -106,6 +127,16 @@ try {
             failCheck("integration smoke ({$mode}) failed", $out);
         }
         echo $mode === 'default' ? $out : '', "ok  integration smoke ({$mode} autoloader)\n";
+
+        $formBuilderExample = $work . '/app/vendor/gouveatech/form-builder/examples/quickstart.php';
+        if (!is_file($formBuilderExample)) {
+            failCheck('The public Form Builder quickstart is missing from the Composer consumer.');
+        }
+        [$code, $out] = runCommand([PHP_BINARY, '-d', 'display_errors=stderr', '-d', 'error_reporting=-1', $formBuilderExample], $work . '/app');
+        if ($code !== 0 || !str_contains($out, 'rendered:') || !str_contains($out, 'valid submission: Valid')) {
+            failCheck("public Form Builder quickstart ({$mode} autoloader) failed", $out);
+        }
+        echo "ok  public Form Builder quickstart ({$mode} autoloader)\n";
     }
 } finally {
     removeTree($work);
