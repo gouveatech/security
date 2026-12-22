@@ -10,28 +10,130 @@ on:
 permissions:
   contents: read
 
+env:
+  COMPOSER_ROOT_VERSION: 0.1.1
+
 jobs:
   quality:
-    name: PHP ${{ matrix.php }}
-    runs-on: ubuntu-latest
+    name: PHP ${{ matrix.php }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, windows-latest]
         php: ['8.1', '8.2', '8.3', '8.4', '8.5']
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring
+          tools: composer:v2
+          coverage: none
+
+      - name: Install locked dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Validate, lint, test, analyse and audit
+        run: composer check
+
+      - name: Ensure checks leave a clean worktree
+        shell: bash
+        run: |
+          git diff --check
+          test -z "$(git status --porcelain --untracked-files=all)"
+
+  consumer:
+    name: Composer consumer / PHP ${{ matrix.php }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        php: ['8.1', '8.5']
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
           tools: composer:v2
           coverage: none
-      - name: Install development dependencies
-        run: composer install --no-interaction --prefer-dist
-      - name: Validate package metadata
-        run: composer validate --strict
-      - name: Run tests
-        run: composer test
-      - name: Static analysis
-        run: composer analyse
-      - name: Audit locked dependencies
-        run: composer audit --locked
+
+      - name: Isolated consumer with the PSR packages
+        run: php scripts/consumer-check.php
+
+      - name: Minimal installation without the PSR packages
+        run: php scripts/minimal-check.php
+
+  session-integration:
+    name: Integration with the gouveatech/session candidate / PHP ${{ matrix.php }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        php: ['8.1', '8.5']
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+        with:
+          path: security
+
+      - name: Check out the gouveatech/session candidate
+        uses: actions/checkout@v5
+        with:
+          repository: gouveatech/session
+          ref: main
+          path: session
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, pdo, pdo_sqlite, sqlite3
+          tools: composer:v2
+          coverage: none
+
+      - name: Record the session candidate commit
+        shell: bash
+        run: git -C session log -1 --format='session candidate %H %s'
+
+      - name: Session + Security with the published framework packages
+        working-directory: security
+        run: php scripts/session-integration.php ../session
+
+  code-audit:
+    name: GouveaTech Code Audit and Git metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository history
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Get the pinned Code Audit release
+        run: git clone --quiet --depth 1 --branch v1.1.0 https://github.com/gouveatech/gouveatech-code-audit.git "$RUNNER_TEMP/gtaudit"
+
+      - name: Scan repository content
+        run: python -X utf8 "$RUNNER_TEMP/gtaudit/gtaudit.py" scan . --fail-on low
+
+      - name: Audit pushed commit metadata
+        if: github.event_name == 'push'
+        run: python -X utf8 "$RUNNER_TEMP/gtaudit/gtaudit.py" git-meta . --range HEAD --config .github/gtaudit-policy.json --lang en

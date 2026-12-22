@@ -1,8 +1,9 @@
 # GouveaTech Security
 
 Biblioteca pequena e independente de frameworks para segurança em PHP 8.1+,
-sem dependências de terceiros em tempo de execução. Esta é uma **prévia na
-versão v0.1.0**; a API pública ainda pode mudar antes da versão estável 1.0.
+sem dependências de terceiros em tempo de execução. Esta é uma **prévia**: a
+`0.1.0` está publicada e a `0.1.1` é candidata em auditoria independente. A API
+pública ainda pode mudar antes da 1.0; a `0.1.1` apenas acrescenta à `0.1.0`.
 
 - Código-fonte: <https://github.com/gouveatech/security>
 - Packagist: <https://packagist.org/packages/gouveatech/security>
@@ -17,13 +18,18 @@ composer require gouveatech/security
 
 A página do pacote é <https://packagist.org/packages/gouveatech/security>.
 A extensão `ext-hash` é obrigatória; `ext-session` só é necessária para o
-armazenamento CSRF baseado em sessão PHP.
+armazenamento CSRF baseado em sessão PHP. Os middlewares PSR-15 precisam de
+`psr/http-message`, `psr/http-server-middleware` e de uma fábrica de respostas
+PSR-17 (por exemplo `nyholm/psr7`); instale-os só se usar os middlewares.
 
 ## Recursos
 
 - Tokens hexadecimais, URL-safe e IDs opacos com aleatoriedade criptográfica.
 - Hash, verificação e rehash de senhas pela API nativa do PHP.
 - Proteção CSRF com adaptador para sessão PHP e interface de armazenamento.
+- Middleware CSRF PSR-15 para tokens em cabeçalho, formulário e JSON.
+- Middleware CORS PSR-15 com comparação exata de origens e políticas validadas.
+- URLs assinadas com HMAC: validade, rotação de chaves, finalidade, tenant, método e host.
 - Assinatura e verificação HMAC com SHA-2.
 - Perfis de cabeçalhos HTTP de segurança e opções validadas de cookies.
 - Sem dependência de framework ou dependências de terceiros em tempo de execução.
@@ -84,6 +90,103 @@ verificação não consome o token. Um armazenamento próprio pode implementar
 atômica, remover os que expiram primeiro ao atingir o limite e armazenar o novo
 token.
 
+### Middleware CSRF (PSR-15)
+
+```php
+use GouveaTech\Security\Csrf\CsrfProtector;
+use GouveaTech\Security\Http\Csrf\CsrfMiddleware;
+use GouveaTech\Session\Contract\SessionManagerInterface;
+use GouveaTech\Session\Csrf\SessionCsrfTokenStore;
+
+// Depois do middleware de sessão: um protetor por requisição, ligado à sessão dela.
+$csrf = new CsrfMiddleware(
+    static fn ($request) => new CsrfProtector(new SessionCsrfTokenStore(
+        $request->getAttribute(SessionManagerInterface::REQUEST_ATTRIBUTE),
+    )),
+    $fabricaDeRespostasPsr17,
+);
+```
+
+Todo método, exceto `GET`, `HEAD` e `OPTIONS`, exige token, lido do cabeçalho
+`X-CSRF-Token`, do campo `_token` do formulário (o campo que o Form Builder
+GouveaTech gera) ou do campo `_token` no nível superior de um corpo JSON. O
+middleware recusa com um `403` genérico e nunca armazenado em cache:
+
+- token ausente, inválido ou expirado;
+- token repetido na mesma fonte, ou que não seja uma única string;
+- tokens diferentes em fontes diferentes (o mesmo token em duas fontes é aceito);
+- token na query string;
+- `GET`, `HEAD` ou `OPTIONS` com `_method` ou cabeçalho do tipo
+  `X-HTTP-Method-Override`, que uma camada posterior poderia transformar numa
+  requisição que altera estado;
+- requisição de navegador marcada com `Sec-Fetch-Site: cross-site`.
+
+`CsrfOptions` troca os nomes do cabeçalho e dos campos, desliga o JSON e ativa
+uma verificação opcional de `Origin` (`checkOrigin: true` e `trustedOrigins`).
+Use `onFailure` para montar a própria resposta a partir de um
+`CsrfFailureReason`.
+
+Parâmetros duplicados são detectados no corpo bruto quando ele é posicionável
+e tem no máximo `maxInspectedBodyBytes` (1 MiB por padrão), em corpos
+urlencoded e JSON. Em multipart, streams não posicionáveis ou corpos maiores,
+só existe o corpo já interpretado, no qual o PHP manteve a última duplicata;
+esse valor ainda precisa ser um token válido. O token não é consumido: isto é
+proteção CSRF, não idempotência nem proteção contra replay.
+
+### Middleware CORS (PSR-15)
+
+```php
+use GouveaTech\Security\Http\Cors\CorsMiddleware;
+use GouveaTech\Security\Http\Cors\CorsPolicy;
+
+$cors = new CorsMiddleware(new CorsPolicy(
+    allowedOrigins: ['https://app.example.com'],
+    allowedMethods: ['GET', 'POST', 'PUT'],
+    allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
+    exposedHeaders: ['X-Request-Id'],
+    allowCredentials: true,
+    maxAge: 600,
+), $fabricaDeRespostasPsr17);
+```
+
+As origens são comparadas de forma exata: sem padrões nem curingas de
+subdomínio, e a origem da requisição só é devolvida se estiver na lista.
+`CorsPolicy` recusa `*` com credenciais, `null`, cabeçalhos com curinga,
+`Set-Cookie` como cabeçalho exposto, `TRACE`/`CONNECT` e origens que não sejam
+`esquema://host[:porta]` exatos. Use `CorsPolicy::allowAnyOrigin()` para uma API
+pública sem credenciais. O próprio middleware responde ao preflight (`204`
+quando permitido, `403` caso contrário) e sempre acrescenta `Vary: Origin`.
+CORS só controla o que scripts podem ler: mantenha autenticação e CSRF nos
+endpoints que alteram estado.
+
+### URLs assinadas
+
+```php
+use GouveaTech\Security\SignedUrl\SigningKey;
+use GouveaTech\Security\SignedUrl\SigningKeyring;
+use GouveaTech\Security\SignedUrl\UrlSigner;
+
+$assinador = new UrlSigner(new SigningKeyring(
+    new SigningKey('2027-01', $segredoAtual),    // assina
+    new SigningKey('2026-12', $segredoAnterior), // continua verificando até as URLs dela expirarem
+));
+$url = $assinador->sign('https://files.example.com/invoices/42?format=pdf', 'invoice.download', 600, 'GET', $tenantId, bindHost: true);
+
+$status = $assinador->verifyRequest($request, 'invoice.download', $tenantId);
+if (!$status->isValid()) { /* 403, ou 410 para VerificationStatus::Expired */ }
+```
+
+A assinatura HMAC-SHA256 cobre o método, o caminho, todos os parâmetros, a
+finalidade, o tenant, a validade, o identificador da chave e, com `bindHost`, o
+esquema e o host. Finalidade e tenant não aparecem na URL. A URL precisa ser
+canônica: sem fragmento, segmentos `.`/`..`, barra invertida, `+` na query,
+percent-encoding minúsculo ou desnecessário, `%2F` no caminho, parâmetros sem
+valor ou repetidos (inclusive nomes que o PHP fundiria, como `a.b` e `a_b`).
+Parâmetros iniciados por `gt_` são reservados. Uma URL assinada pode ser usada
+quantas vezes for até expirar; uso único exige um armazenamento compartilhado
+com consumo atômico, que este pacote não oferece. Com `gouveatech/multitenant`,
+passe `TenantId::canonicalValue()` como tenant.
+
 ### HMAC
 
 ```php
@@ -119,11 +222,15 @@ permanente para o host e os subdomínios envolvidos.
 
 Depois de instalar as dependências de desenvolvimento, execute `composer test`;
 a suíte executa todos os arquivos de `examples/`. Também é possível executar
-cada exemplo separadamente, como `php examples/csrf-session.php`.
+cada exemplo separadamente, como `php examples/signed-urls.php` ou
+`php examples/csrf-middleware.php`. Os exemplos também rodam a partir de
+`vendor/gouveatech/security/examples/` num projeto que instalou o pacote.
 
 ## Segurança e compatibilidade
 
-Leia o [modelo de ameaças](docs/THREAT-MODEL.md) antes de integrar os recursos.
+Leia o [modelo de ameaças](docs/THREAT-MODEL.md) e as
+[notas de arquitetura](docs/ARCHITECTURE.md) antes de integrar os recursos; as
+notas para agentes de IA estão em [docs/ai/README.md](docs/ai/README.md).
 Consulte [SECURITY.md](SECURITY.md) para reportar vulnerabilidades e
 [CHANGELOG.md](CHANGELOG.md) para notas de versão.
 
@@ -131,10 +238,13 @@ Consulte [SECURITY.md](SECURITY.md) para reportar vulnerabilidades e
 
 ```sh
 composer install
-composer validate --strict
-composer test
-composer analyse
-composer audit --locked
+composer check   # validação, lint, testes, análise e auditoria
+php scripts/consumer-check.php
+php scripts/minimal-check.php
+php scripts/session-integration.php ../session
 ```
 
-O workflow do GitHub Actions executa essas verificações no PHP 8.1 a 8.5.
+O workflow do GitHub Actions executa essas verificações no PHP 8.1 a 8.5, em
+Ubuntu e Windows, instala o pacote em consumidores Composer isolados com e sem
+os pacotes PSR e roda a integração com a candidata `gouveatech/session` e os
+pacotes publicados do framework.
