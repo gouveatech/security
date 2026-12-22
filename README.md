@@ -1,9 +1,8 @@
 # GouveaTech Security
 
 A small, framework-independent security toolkit for PHP 8.1+ with no runtime
-third-party dependencies. This package is a **preview**: `0.1.0` is published
-and `0.1.1` is a candidate under independent audit. The public API may change
-before a stable 1.0 release; `0.1.1` only adds to `0.1.0`.
+third-party dependencies. Version `0.1.1` is a stable, additive release in the
+`0.1.x` series. As with other `0.x` versions, the API may evolve before `1.0.0`.
 
 - Source: <https://github.com/gouveatech/security>
 - Packagist: <https://packagist.org/packages/gouveatech/security>
@@ -13,7 +12,7 @@ before a stable 1.0 release; `0.1.1` only adds to `0.1.0`.
 Install the official package from Packagist:
 
 ```sh
-composer require gouveatech/security
+composer require gouveatech/security:^0.1.1
 ```
 
 The package page is <https://packagist.org/packages/gouveatech/security>.
@@ -240,10 +239,12 @@ composer install
 composer check   # validate, lint, test, analyse, audit
 php scripts/consumer-check.php
 php scripts/minimal-check.php
-php scripts/session-integration.php ../session
+php scripts/session-integration.php ../session 12b3f964befa51eaf31ab8ce37993c92666e236f
 ```
 
 The GitHub Actions workflow runs these checks on PHP 8.1 through 8.5 on Ubuntu
 and Windows, installs the package in isolated Composer consumers with and
-without the PSR packages, and runs the integration with the `gouveatech/session`
-candidate and the published framework packages.
+without the PSR packages, and runs a pinned audit integration. After the
+`0.1.1` GitHub Release, the release workflow also runs the public integration
+against Packagist distributions for Session, Security and the stable framework
+packages on PHP 8.1 and 8.5 on Ubuntu and Windows.

@@ -1,0 +1,104 @@
+name: Stable release
+
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'v0.1.1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      commit_sha: ${{ steps.verify.outputs.commit_sha }}
+    steps:
+      - name: Check out the commit that passed CI
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Verify the annotated release tag and CI commit
+        id: verify
+        env:
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          release_tag='v0.1.1'
+          git fetch origin "refs/tags/${release_tag}:refs/tags/${release_tag}"
+          test "$(git cat-file -t "refs/tags/${release_tag}")" = tag
+          test "$(git rev-parse "${release_tag}^{commit}")" = "$RELEASE_SHA"
+          echo "commit_sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Build the distribution archive and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive='gouveatech-security-v0.1.1.zip'
+          git archive --format=zip --prefix='gouveatech-security-v0.1.1/' --output="$archive" v0.1.1
+          sha256sum "$archive" > "$archive.sha256"
+          cat > release-notes.md <<'EOF'
+          ## GouveaTech Security v0.1.1
+
+          Stable additive release of the framework-independent PHP security toolkit. Public 0.1.0 contracts remain compatible.
+
+          - Adds PSR-15 CSRF middleware with strict token-source handling, raw-body duplicate checks within documented limits, Origin and Fetch Metadata checks.
+          - Adds exact-origin CORS middleware with preflight handling and cache-safe `Vary` behavior.
+          - Adds HMAC-SHA256 signed URLs bound to method, optional host, purpose, tenant and expiry, with key rotation.
+          - Closes malformed-origin and double-encoded URL ambiguities and prevents `var_export()` from exposing `SigningKey` secrets.
+
+          Requirements: PHP >=8.1 <8.6 and `ext-hash`. PSR-7, PSR-15 and PSR-17 interfaces and implementations are optional until middleware features are used.
+
+          Install with `composer require gouveatech/security:^0.1.1`. See README.md and SECURITY.md for the parsing limits and replay responsibilities.
+          EOF
+
+      - name: Publish the GitHub Release with the repository token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v0.1.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Release v0.1.1 already exists; refusing to replace it.' >&2
+            exit 1
+          fi
+          gh release create v0.1.1 gouveatech-security-v0.1.1.zip gouveatech-security-v0.1.1.zip.sha256 \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title 'GouveaTech Security v0.1.1' --notes-file release-notes.md
+
+  public-integration:
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        php: ['8.1', '8.5']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      GT_SESSION_RELEASE_REF: 63b3af8af427dbd612276bb4ed139e3fcb2445dd
+      GT_SECURITY_RELEASE_REF: ${{ needs.publish.outputs.commit_sha }}
+    steps:
+      - name: Check out the published Security release commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.publish.outputs.commit_sha }}
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, pdo, pdo_sqlite, sqlite3, sodium
+          coverage: none
+          tools: composer:v2
+
+      - name: Install and exercise stable public packages from Packagist
+        run: php scripts/public-release-integration.php

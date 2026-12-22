@@ -47,6 +47,7 @@ use GouveaTech\Multitenant\Tenant;
 use GouveaTech\Multitenant\TenantContext;
 use GouveaTech\Multitenant\TenantId;
 use GouveaTech\Multitenant\TenantScope;
+use GouveaTech\Security\Clock\ClockInterface;
 use GouveaTech\Security\Csrf\CsrfProtector;
 use GouveaTech\Security\Http\Cors\CorsMiddleware;
 use GouveaTech\Security\Http\Cors\CorsPolicy;
@@ -213,7 +214,15 @@ $run = static function (string $path): void {
     $algorithm = Algorithm::XChaCha20Poly1305->isAvailable() ? Algorithm::XChaCha20Poly1305 : Algorithm::Aes256Gcm;
     $codec = new EncryptedPayloadCodec(new Cipher(new Keyring(EncryptionKey::generate(KeyId::fromString('smoke-1'))), $algorithm));
     $resolver = TenantSessionNamespace::resolver($tenants, 'portal');
-    $signer = new UrlSigner(new SigningKeyring(new SigningKey('smoke-1', random_bytes(32))));
+    $clock = new class implements ClockInterface {
+        public int $time = 1_800_000_000;
+
+        public function now(): int
+        {
+            return $this->time;
+        }
+    };
+    $signer = new UrlSigner(new SigningKeyring(new SigningKey('smoke-1', random_bytes(32))), $clock);
     $authorization = new AuthorizationManager(new SmokeRoles(), new SmokePermissions(), AuthorizationTenantMode::STRICT_MULTITENANT, new SmokeMembership());
     $sessionOf = static function (ServerRequestInterface $request): SessionManagerInterface {
         $session = $request->getAttribute(SessionManagerInterface::REQUEST_ATTRIBUTE);
@@ -339,6 +348,8 @@ $run = static function (string $path): void {
     $url = $signer->sign('/exports/9', 'export.download', 300, 'GET', TenantId::fromText('acme')->canonicalValue());
     check($send('acme', 'GET', $url, null)->getStatusCode() === 200, 'signed export link works for its tenant');
     check($send('globex', 'GET', $url, null)->getStatusCode() === 403, 'signed export link is refused for another tenant');
+    $clock->time += 301;
+    check($send('acme', 'GET', $url, null)->getStatusCode() === 403, 'signed export link is refused after its TTL');
 
     $preflight = $send('acme', 'OPTIONS', '/login', null, ['Origin' => 'https://evil.example.test', 'Access-Control-Request-Method' => 'POST']);
     check($preflight->getStatusCode() === 403, 'CORS preflight from another origin is refused');

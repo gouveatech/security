@@ -2,9 +2,10 @@
 
 ## Supported versions
 
-The `0.1.x` line is the current preview line. Its API may change. Security fixes
-will be made on the latest published release. `0.1.1` is a candidate under
-independent audit.
+Security fixes target the latest published stable release in the `0.1.x`
+series. Consumers should use the latest patch version; older patch releases
+may not receive fixes. Version `0.1.1` is a stable additive release, while the
+API can still evolve before `1.0.0`.
 
 ## Reporting a vulnerability
 

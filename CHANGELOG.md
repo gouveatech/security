@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.1] - Unreleased (candidate)
+## [0.1.1] - 2026-12-22
 
 Additive release: every public contract of 0.1.0 is unchanged.
 
@@ -12,7 +12,7 @@ Additive release: every public contract of 0.1.0 is unchanged.
 - `Clock\ClockInterface` and `SystemClock`; `CsrfProtector` accepts an optional clock as its last constructor argument.
 - `Http\Origin` for strict origin syntax.
 - PSR packages are optional (`suggest`); the toolkit still has no runtime dependency beyond PHP.
-- Tests through the published GouveaTech Core and HTTP pipeline, isolated Composer consumer and minimal-install checks, and a cross-candidate integration with `gouveatech/session`.
+- Tests through the published GouveaTech Core and HTTP pipeline, isolated Composer consumer and minimal-install checks, and a public integration harness for `gouveatech/session`.
 - Architecture notes and notes for AI coding agents.
 
 ### Fixed

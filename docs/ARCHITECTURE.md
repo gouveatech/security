@@ -68,8 +68,8 @@ runtime; keys still belong in protected application configuration.
 
 ## Design decisions
 
-- **0.1.1, not 0.2.0.** The published `gouveatech/authentication` 0.1.1 and the Form Builder candidate require
-  `gouveatech/security ^0.1.0`. All changes are additive, so a patch-level candidate keeps every consumer
+- **0.1.1, not 0.2.0.** The published `gouveatech/authentication` 0.1.1 and Form Builder 0.1.0 require
+  `gouveatech/security ^0.1.0`. All changes are additive, so a patch-level release keeps every consumer
   compatible.
 - **No new runtime dependency.** PSR interfaces are suggested, not required, so the primitives keep working in
   projects without PSR-7.
