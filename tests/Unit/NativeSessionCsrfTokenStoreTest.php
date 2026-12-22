@@ -20,7 +20,7 @@ final class NativeSessionCsrfTokenStoreTest extends TestCase
                 $store->all();
                 self::fail('The session adapter should fail when the session extension is unavailable.');
             } catch (LogicException) {
-                self::assertTrue(true);
+                $this->addToAssertionCount(1);
             }
 
             return;
@@ -56,6 +56,7 @@ final class NativeSessionCsrfTokenStoreTest extends TestCase
 
         $startedHere = session_status() !== PHP_SESSION_ACTIVE;
         $originalSavePath = session_save_path();
+        $originalSavePath = $originalSavePath === false ? null : $originalSavePath;
         if ($startedHere) {
             session_save_path(sys_get_temp_dir());
             if (!session_start(['use_cookies' => 0])) {
@@ -82,11 +83,10 @@ final class NativeSessionCsrfTokenStoreTest extends TestCase
             self::assertSame([], $store->all());
         } finally {
             unset($_SESSION[$key]);
-            if ($startedHere && session_status() === PHP_SESSION_ACTIVE) {
+            if ($startedHere) {
+                // This test started the session (a failed start ended the test above), so it closes it.
                 session_destroy();
                 session_id('');
-            }
-            if ($startedHere) {
                 session_save_path($originalSavePath);
             }
         }

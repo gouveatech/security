@@ -2,4 +2,11 @@ parameters:
     level: max
     paths:
         - src
+        - tests
+        - examples
+        - scripts
+    excludePaths:
+        # Runs inside the cross-candidate consumer of scripts/session-integration.php, where the
+        # gouveatech/session candidate and the other framework packages are installed.
+        - scripts/fixtures
     treatPhpDocTypesAsCertain: true

@@ -32,7 +32,7 @@ final class Base64UrlTest extends TestCase
                 Base64Url::decode($invalid);
                 self::fail('Malformed Base64URL was accepted.');
             } catch (InvalidArgumentException) {
-                self::assertTrue(true);
+                $this->addToAssertionCount(1);
             }
         }
     }
@@ -45,7 +45,7 @@ final class Base64UrlTest extends TestCase
             Base64Url::encode($oversized);
             self::fail('An oversized value was encoded.');
         } catch (InvalidArgumentException) {
-            self::assertTrue(true);
+            $this->addToAssertionCount(1);
         }
     }
 }

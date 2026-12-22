@@ -53,7 +53,7 @@ final class SecurityHeadersTest extends TestCase
                 SecurityHeaders::recommended()->withHeader($name, $value);
                 self::fail('A malformed HTTP header was accepted.');
             } catch (InvalidArgumentException) {
-                self::assertTrue(true);
+                $this->addToAssertionCount(1);
             }
         }
 
@@ -62,7 +62,7 @@ final class SecurityHeadersTest extends TestCase
                 SecurityHeaders::recommended()->withStrictTransportSecurity($age);
                 self::fail('An out-of-range HSTS age was accepted.');
             } catch (InvalidArgumentException) {
-                self::assertTrue(true);
+                $this->addToAssertionCount(1);
             }
         }
     }

@@ -77,7 +77,7 @@ final class CsrfProtectorTest extends TestCase
                 new CsrfProtector(new InMemoryCsrfTokenStore(), ttlSeconds: $ttl);
                 self::fail('An invalid CSRF lifetime was accepted.');
             } catch (InvalidArgumentException) {
-                self::assertTrue(true);
+                $this->addToAssertionCount(1);
             }
         }
 
@@ -86,7 +86,7 @@ final class CsrfProtectorTest extends TestCase
                 new CsrfProtector(new InMemoryCsrfTokenStore(), maxTokens: $maximum);
                 self::fail('An invalid CSRF token limit was accepted.');
             } catch (InvalidArgumentException) {
-                self::assertTrue(true);
+                $this->addToAssertionCount(1);
             }
         }
     }

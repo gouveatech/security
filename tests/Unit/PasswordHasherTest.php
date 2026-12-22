@@ -26,7 +26,6 @@ final class PasswordHasherTest extends TestCase
     public function testCurrentHasherRequestsRehashForLegacyCost(): void
     {
         $legacyHash = password_hash('synthetic-password', PASSWORD_BCRYPT, ['cost' => 4]);
-        self::assertIsString($legacyHash);
 
         self::assertTrue((new PasswordHasher())->needsRehash($legacyHash));
     }

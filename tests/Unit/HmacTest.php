@@ -37,7 +37,7 @@ final class HmacTest extends TestCase
                 Hmac::sign($algorithm, 'payload', $key);
                 self::fail('A disallowed HMAC algorithm was accepted.');
             } catch (InvalidArgumentException) {
-                self::assertTrue(true);
+                $this->addToAssertionCount(1);
             }
         }
     }

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace GouveaTech\Security\Csrf;
 
-use GouveaTech\Security\Token\TokenGenerator;
+use GouveaTech\Security\Clock\ClockInterface;
+use GouveaTech\Security\Clock\SystemClock;
 use GouveaTech\Security\Crypto\Base64Url;
+use GouveaTech\Security\Token\TokenGenerator;
 use InvalidArgumentException;
 
 final class CsrfProtector
@@ -20,11 +22,14 @@ final class CsrfProtector
 
     private readonly TokenGenerator $tokenGenerator;
 
+    private readonly ClockInterface $clock;
+
     public function __construct(
         private readonly CsrfTokenStoreInterface $store,
         private readonly int $ttlSeconds = self::DEFAULT_TTL_SECONDS,
         private readonly int $maxTokens = self::DEFAULT_MAX_TOKENS,
         ?TokenGenerator $tokenGenerator = null,
+        ?ClockInterface $clock = null,
     ) {
         if ($ttlSeconds < 1 || $ttlSeconds > self::MAX_TTL_SECONDS) {
             throw new InvalidArgumentException(sprintf(
@@ -41,12 +46,13 @@ final class CsrfProtector
         }
 
         $this->tokenGenerator = $tokenGenerator ?? new TokenGenerator();
+        $this->clock = $clock ?? new SystemClock();
     }
 
     /** Add a token without invalidating unexpired tokens already used by open forms. */
     public function issueToken(): string
     {
-        $now = time();
+        $now = $this->clock->now();
         $token = $this->tokenGenerator->urlSafe();
         $this->store->add($token, $now + $this->ttlSeconds, $now, $this->maxTokens);
 
@@ -59,14 +65,17 @@ final class CsrfProtector
         return $this->issueToken();
     }
 
-    /** Validate untrusted request input without consuming the token. */
+    /**
+     * Validate untrusted request input without consuming the token. A token stays valid until it expires or
+     * the store is cleared: this is CSRF protection, not single-use or replay protection.
+     */
     public function verify(mixed $candidate): bool
     {
         if (!is_string($candidate) || !self::isValidToken($candidate)) {
             return false;
         }
 
-        $now = time();
+        $now = $this->clock->now();
         $matched = false;
         foreach ($this->store->all() as $token => $expiresAt) {
             if ($expiresAt <= $now

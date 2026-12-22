@@ -1,27 +1,39 @@
 {
   "name": "gouveatech/security",
-  "description": "A lightweight, framework-agnostic PHP security toolkit with CSRF protection, secure tokens, password hashing, cryptographic helpers and HTTP security headers. Built on native PHP security primitives with zero runtime dependencies.",
+  "description": "A lightweight, framework-agnostic PHP security toolkit: CSRF protection with an optional PSR-15 middleware, CORS middleware, HMAC-signed URLs, secure tokens, password hashing, cryptographic helpers and HTTP security headers. No runtime dependencies beyond PHP.",
   "type": "library",
   "license": "MIT",
   "keywords": [
     "security",
     "csrf",
+    "cors",
+    "signed-urls",
     "tokens",
     "password-hashing",
     "hmac",
     "http-headers",
-    "cookies"
+    "cookies",
+    "psr-15"
   ],
   "require": {
     "php": "^8.1",
     "ext-hash": "*"
   },
-  "suggest": {
-    "ext-session": "Required only when using the native PHP session CSRF token store."
-  },
   "require-dev": {
+    "gouveatech/http": "^0.1.0",
+    "nyholm/psr7": "^1.8.2",
     "phpstan/phpstan": "^2.1",
-    "phpunit/phpunit": "^10.5"
+    "phpunit/phpunit": "^10.5",
+    "psr/http-factory": "^1.1",
+    "psr/http-message": "^2.0",
+    "psr/http-server-middleware": "^1.0"
+  },
+  "suggest": {
+    "ext-session": "Required only when using the native PHP session CSRF token store.",
+    "psr/http-message": "Required by CsrfMiddleware, CorsMiddleware and UrlSigner::verifyRequest().",
+    "psr/http-server-middleware": "Required by CsrfMiddleware and CorsMiddleware.",
+    "psr/http-factory": "Provides the response factory CsrfMiddleware and CorsMiddleware need.",
+    "gouveatech/session": "Keeps CSRF tokens in native or distributed sessions through SessionCsrfTokenStore."
   },
   "autoload": {
     "psr-4": {
@@ -34,18 +46,26 @@
     }
   },
   "scripts": {
+    "validate-metadata": "composer validate --strict",
+    "lint": "php scripts/lint.php",
     "test": "phpunit",
-    "analyse": "phpstan analyse --configuration=phpstan.neon",
+    "analyse": "phpstan analyse --configuration=phpstan.neon --no-progress --memory-limit=1G",
+    "security-audit": "composer audit --locked",
     "check": [
       "@validate-metadata",
+      "@lint",
       "@test",
-      "@analyse"
-    ],
-    "validate-metadata": "composer validate --strict"
+      "@analyse",
+      "@security-audit"
+    ]
   },
   "config": {
     "sort-packages": true,
-    "allow-plugins": {}
+    "allow-plugins": {},
+    "platform": {
+      "php": "8.1.0"
+    },
+    "platform-check": true
   },
   "minimum-stability": "stable",
   "prefer-stable": true

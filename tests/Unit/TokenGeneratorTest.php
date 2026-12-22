@@ -43,7 +43,7 @@ final class TokenGeneratorTest extends TestCase
                 $generator->urlSafe($length);
                 self::fail('An out-of-range token length was accepted.');
             } catch (InvalidArgumentException) {
-                self::assertTrue(true);
+                $this->addToAssertionCount(1);
             }
         }
     }

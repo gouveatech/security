@@ -64,7 +64,7 @@ final class CookieOptionsTest extends TestCase
                 $factory();
                 self::fail('An invalid cookie option was accepted.');
             } catch (InvalidArgumentException) {
-                self::assertTrue(true);
+                $this->addToAssertionCount(1);
             }
         }
     }
