@@ -333,7 +333,7 @@ try {
     check($send('acme', 'GET', '/reports', $anonymous)->getStatusCode() !== 200, 'the pre-login identifier is dead');
     check($send('globex', 'GET', '/reports', $authenticated)->getStatusCode() !== 200, 'the session does not reach another tenant');
 
-    $url = $signer->sign('/exports/9', 'export.download', 300, 'GET', 'acme');
+    $url = $signer->sign('/exports/9', 'export.download', 300, 'GET', TenantId::fromText('acme')->canonicalValue());
     check($send('acme', 'GET', $url, null)->getStatusCode() === 200, 'signed export link works for its tenant');
     check($send('globex', 'GET', $url, null)->getStatusCode() === 403, 'signed export link is refused for another tenant');
 

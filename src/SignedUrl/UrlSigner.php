@@ -49,7 +49,8 @@ final class UrlSigner
      * @param string $url absolute ("https://host/path?query") or origin-relative ("/path?query") URL; parameters
      *        whose names start with "gt_" are reserved
      * @param string $purpose what the URL grants, for example "invoice.download" ([a-z0-9._:-]{1,64})
-     * @param string|null $tenant tenant the URL belongs to ([A-Za-z0-9._:-]{1,128}), or null
+     * @param string|null $tenant tenant the URL belongs to ([A-Za-z0-9._:-]{1,255}), or null; with gouveatech/multitenant use
+     *        TenantId::canonicalValue()
      * @param bool $bindHost also sign the scheme and host; needs an absolute URL
      */
     public function sign(
@@ -151,8 +152,8 @@ final class UrlSigner
         if (preg_match('/\A[A-Z]{1,16}\z/D', $method) !== 1) {
             throw new InvalidArgumentException('The signed URL method must be an upper-case HTTP method.');
         }
-        if ($tenant !== null && preg_match('/\A[A-Za-z0-9._:-]{1,128}\z/D', $tenant) !== 1) {
-            throw new InvalidArgumentException('The signed URL tenant must match [A-Za-z0-9._:-]{1,128}.');
+        if ($tenant !== null && preg_match('/\A[A-Za-z0-9._:-]{1,255}\z/D', $tenant) !== 1) {
+            throw new InvalidArgumentException('The signed URL tenant must match [A-Za-z0-9._:-]{1,255}.');
         }
     }
 

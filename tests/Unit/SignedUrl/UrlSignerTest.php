@@ -79,6 +79,9 @@ final class UrlSignerTest extends TestCase
         self::assertSame(VerificationStatus::InvalidSignature, $this->signer->verify($url, 'export.download', 'GET'));
         self::assertSame(VerificationStatus::InvalidSignature, $this->signer->verify($url, 'export.download', 'POST', 'tenant-acme'));
 
+        $longest = 'text:' . str_repeat('t', 128);
+        self::assertSame(VerificationStatus::Valid, $this->signer->verify($this->signer->sign('/exports/9', 'p', 60, 'GET', $longest), 'p', 'GET', $longest), 'The longest Multitenant canonical ID fits.');
+
         $untenanted = $this->signer->sign('/exports/9', 'export.download', 300);
         self::assertSame(VerificationStatus::InvalidSignature, $this->signer->verify($untenanted, 'export.download', 'GET', 'tenant-acme'));
     }
@@ -196,7 +199,7 @@ final class UrlSignerTest extends TestCase
             fn () => $this->signer->sign('/a', 'p', 60, 'GET', "t\n"),
             fn () => $this->signer->sign('/a', 'p', 60, 'GET', ''),
             fn () => $this->signer->sign('/a', 'p', 60, bindHost: true),
-            fn () => $this->signer->verify('/a', 'p', 'GET', str_repeat('t', 129)),
+            fn () => $this->signer->verify('/a', 'p', 'GET', str_repeat('t', 256)),
         ];
         foreach ($cases as $index => $case) {
             try {
