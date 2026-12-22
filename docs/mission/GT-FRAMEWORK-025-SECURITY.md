@@ -1,7 +1,7 @@
 # GT-FRAMEWORK-025 — Security 0.1.1 (candidata): CSRF PSR-15, CORS e URLs assinadas
 
 > **Retomada**
-> - Feito e provado: middleware CSRF PSR-15, middleware CORS com política validada e URLs assinadas com HMAC. A integração entre a Security e a Session candidatas e os pacotes publicados do framework passou. Código final em `c8ebc8a`, documentação e CI em `6247bad`. CI [run 51118069849](https://github.com/gouveatech/security/actions/runs/51118069849): 19/19 jobs verdes.
+> - Feito e provado: middleware CSRF PSR-15, middleware CORS com política validada e URLs assinadas com HMAC. A integração entre a Security e a Session candidatas e os pacotes publicados do framework passou. SHA funcional final `b7fd515` (limpeza das checagens sobre o código de `c8ebc8a` e a documentação de `6247bad`). CI [run 51119866130](https://github.com/gouveatech/security/actions/runs/51119866130): 19/19 jobs verdes.
 > - Decisões fechadas: versão 0.1.1 aditiva (Authentication 0.1.1 e Form Builder exigem `security ^0.1.0`); pacotes PSR opcionais; tokens CSRF e URLs assinadas não são de uso único.
 > - Bloqueio atual: nenhum. A candidata aguarda auditoria independente; não há tag, Release nem Packagist.
 > - Próximo passo: auditoria independente das duas candidatas e, depois dela, a missão de release.
@@ -13,8 +13,10 @@
 | SHA | Conteúdo |
 |---|---|
 | `7d0bfad43f27501a6d24c7a0fc642aa1b9761e3f` | Middleware CSRF e CORS, URLs assinadas, relógio, testes, exemplos e scripts |
-| `c8ebc8a38e8e00c49c05dcc05082346e16d023f6` | Correção: IDs canônicos de tenant do Multitenant nas URLs assinadas (**SHA funcional final**) |
+| `c8ebc8a38e8e00c49c05dcc05082346e16d023f6` | Correção: IDs canônicos de tenant do Multitenant nas URLs assinadas |
 | `6247badf6123cf1671e9f83a4656fffc0d4b0ce0` | Documentação (README en/pt-BR, CHANGELOG, SECURITY, ameaças, arquitetura, IA) e CI completa |
+| `c87af34` | Primeira versão deste relatório |
+| `b7fd515cf185af501ffde041c86e1641896447c2` | Limpeza de temporários das checagens e da integração: **SHA funcional final** |
 
 Este relatório entra num commit só de documentação. `docs/mission` é `export-ignore`.
 
@@ -82,6 +84,8 @@ Cada um tem teste de regressão ou verificação automática.
 2. **Os exemplos só rodavam dentro do repositório (anterior à missão).** Eles exigiam `../vendor/autoload.php`. Agora também rodam de `vendor/gouveatech/security/examples/`, o que é provado pelo consumidor isolado com os dois autoloads.
 3. **Os testes existentes não passavam no PHPStan máximo (anterior à missão).** Antes só `src` era analisado. Havia `assertTrue(true)`, uma asserção redundante e o tratamento de `session_save_path()` que retorna `false`. A análise agora cobre `src`, `tests`, `examples` e `scripts`, sem baseline.
 
+4. **Temporários deixados pelas checagens.** O smoke de integração apagava o arquivo SQLite enquanto ainda havia objetos segurando a conexão (o arquivo ficava no Windows), e uma checagem que falhava saía antes de remover o projeto temporário. **Correção:** a conexão vive num escopo de função, uma falha vira exceção (o `finally` roda), uma remoção que falha é informada, e o projeto temporário é removido em qualquer saída. **Verificação:** contagem dos arquivos temporários antes e depois da integração e das checagens, sem sobras.
+
 ## Testes
 
 - **Local, PHP 8.5.13 e 8.1.25:** 151 testes e 561 asserções, OK, sem pulos.
@@ -125,7 +129,7 @@ Cada um tem teste de regressão ou verificação automática.
 
 ## CI final
 
-[Run 51118069849](https://github.com/gouveatech/security/actions/runs/51118069849) no commit `6247bad`: **19/19 jobs verdes**.
+[Run 51119866130](https://github.com/gouveatech/security/actions/runs/51119866130) no commit `b7fd515` (SHA funcional final): **19/19 jobs verdes**. Antes da correção de limpeza, o [run 51118069849](https://github.com/gouveatech/security/actions/runs/51118069849) no commit `6247bad` também deu 19/19.
 
 - Qualidade em PHP 8.1, 8.2, 8.3, 8.4 e 8.5 × Ubuntu e Windows (10 jobs): `composer check` (validate, lint, PHPUnit, PHPStan, audit), `git diff --check` e worktree limpa. O workflow anterior rodava só em Ubuntu.
 - Consumidor Composer e instalação mínima em PHP 8.1 e 8.5 × Ubuntu e Windows (4 jobs).
