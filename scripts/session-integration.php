@@ -99,17 +99,55 @@ try {
     if ($code !== 0) {
         failCheck('consumer install failed', $out);
     }
-    [$code, $out] = runCommand([composerBinary(), 'show', '--format=json'], $work . '/app');
-    $installed = json_decode($out, true);
-    if ($code === 0 && is_array($installed) && is_array($installed['installed'] ?? null)) {
-        foreach ($installed['installed'] as $package) {
-            $name = is_array($package) ? ($package['name'] ?? null) : null;
-            $version = is_array($package) ? ($package['version'] ?? null) : null;
-            if (is_string($name) && str_starts_with($name, 'gouveatech/')) {
-                echo 'installed ', $name, ' ', is_string($version) ? $version : '?', "\n";
+    $lockContent = file_get_contents($work . '/app/composer.lock');
+    if (!is_string($lockContent)) {
+        failCheck('The integrated consumer lock file is missing.');
+    }
+    $lock = json_decode($lockContent, true, 512, JSON_THROW_ON_ERROR);
+    if (!is_array($lock)) {
+        failCheck('The integrated consumer lock file is invalid.');
+    }
+    $lockedPackages = [];
+    foreach (['packages', 'packages-dev'] as $section) {
+        $packages = $lock[$section] ?? [];
+        if (!is_array($packages)) {
+            failCheck('The integrated consumer lock file has an invalid package list.');
+        }
+        foreach ($packages as $package) {
+            if (!is_array($package) || !is_string($package['name'] ?? null) || !is_string($package['version'] ?? null)) {
+                continue;
+            }
+            $name = $package['name'];
+            $version = $package['version'];
+            $lockedPackages[$name] = $package;
+            if (str_starts_with($name, 'gouveatech/') && preg_match('/(?:^|[.-])(?:dev|alpha|beta|rc)(?:[.-]|$)/i', $version) === 1) {
+                failCheck('A non-stable GouveaTech dependency was resolved: ' . $name . ' ' . $version);
             }
         }
     }
+    foreach (['gouveatech/authentication' => '0.1.1', 'gouveatech/form-builder' => '0.1.0'] as $name => $expectedVersion) {
+        $package = $lockedPackages[$name] ?? null;
+        if (!is_array($package) || ltrim($package['version'], 'v') !== $expectedVersion) {
+            failCheck('The integrated consumer did not resolve the expected public stable version: ' . $name);
+        }
+        $source = $package['source'] ?? null;
+        $dist = $package['dist'] ?? null;
+        if (!is_array($source)
+            || !is_array($dist)
+            || !is_string($source['reference'] ?? null)
+            || !is_string($dist['reference'] ?? null)
+            || $source['reference'] !== $dist['reference']
+            || ($dist['type'] ?? null) !== 'zip'
+        ) {
+            failCheck('The public source/dist references for ' . $name . ' are missing or inconsistent.');
+        }
+        echo 'installed ', $name, ' ', $package['version'], ' from Packagist ZIP ', $dist['reference'], "\n";
+    }
+    [$code, $out] = runCommand([composerBinary(), 'audit', '--locked'], $work . '/app');
+    if ($code !== 0) {
+        failCheck('integrated consumer Composer audit failed', $out);
+    }
+    echo "ok  integrated consumer Composer audit\n";
 
     copy(__DIR__ . '/fixtures/session-integration-smoke.php', $work . '/app/smoke.php');
     foreach (['default' => [], 'authoritative' => ['--classmap-authoritative']] as $mode => $flags) {
