@@ -1,8 +1,8 @@
 # GouveaTech Security
 
 A small, framework-independent security toolkit for PHP 8.1+ with no runtime
-third-party dependencies. Version `0.1.1` is a stable, additive release in the
-`0.1.x` series. As with other `0.x` versions, the API may evolve before `1.0.0`.
+third-party dependencies. Version `0.2.0` is a source-available release in the
+`0.2.x` series. The published `0.1.1` release remains under its original MIT terms. As with other `0.x` versions, the API may evolve before `1.0.0`.
 
 - Source: <https://github.com/gouveatech/security>
 - Packagist: <https://packagist.org/packages/gouveatech/security>
@@ -12,7 +12,7 @@ third-party dependencies. Version `0.1.1` is a stable, additive release in the
 Install the official package from Packagist:
 
 ```sh
-composer require gouveatech/security:^0.1.1
+composer require gouveatech/security:^0.2.0
 ```
 
 The package page is <https://packagist.org/packages/gouveatech/security>.
@@ -248,3 +248,7 @@ without the PSR packages, and runs a pinned audit integration. After the
 `0.1.1` GitHub Release, the release workflow also runs the public integration
 against Packagist distributions for Session, Security and the stable framework
 packages on PHP 8.1 and 8.5 on Ubuntu and Windows.
+
+## License
+
+Version 0.2.0 is source-available under the MIT License, Commons Clause 1.0 and GouveaTech Commercial Integration and Attribution Addendum 1.0. It permits free use, study, modification, redistribution and integration into commercial software and paid SaaS products with substantial independent functionality, including where the package contributes substantially to product value. Selling or hosting the Software itself, or a substantially equivalent renamed or mechanically modified package, remains restricted. Preserve original notices and identify authorship accurately. The published 0.1.1 release remains under its original terms. This is not an OSI-approved Open Source license. See [LICENSE](LICENSE).

@@ -2,7 +2,7 @@
   "name": "gouveatech/security",
   "description": "A lightweight, framework-agnostic PHP security toolkit: CSRF protection with an optional PSR-15 middleware, CORS middleware, HMAC-signed URLs, secure tokens, password hashing, cryptographic helpers and HTTP security headers. No runtime dependencies beyond PHP.",
   "type": "library",
-  "license": "MIT",
+  "license": "(MIT AND LicenseRef-GouveaTech-Source-Available-1.0)",
   "keywords": [
     "security",
     "csrf",
@@ -20,7 +20,7 @@
     "ext-hash": "*"
   },
   "require-dev": {
-    "gouveatech/http": "^0.1.0",
+    "gouveatech/http": "^0.2.0",
     "nyholm/psr7": "^1.8.2",
     "phpstan/phpstan": "^2.1",
     "phpunit/phpunit": "^10.5",

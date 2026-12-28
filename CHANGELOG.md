@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 - 2026-12-27
+
+- Apply the approved GouveaTech source-available license terms. The published 0.1.1 release remains under its original terms.
+- Update the development integration to public HTTP `^0.2.0`; no PHP API or runtime requirements changed.
+
 ## [0.1.1] - 2026-12-22
 
 Additive release: every public contract of 0.1.0 is unchanged.

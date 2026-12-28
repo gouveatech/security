@@ -68,9 +68,7 @@ runtime; keys still belong in protected application configuration.
 
 ## Design decisions
 
-- **0.1.1, not 0.2.0.** The published `gouveatech/authentication` 0.1.1 and Form Builder 0.1.0 require
-  `gouveatech/security ^0.1.0`. All changes are additive, so a patch-level release keeps every consumer
-  compatible.
+- **License release v0.2.0.** The source-available distribution terms change commercial redistribution rights, so this is a new minor release even though the PHP API and runtime behavior remain unchanged. Existing consumers constrained to `^0.1.0` continue using the earlier MIT release; packages adopting v0.2.0 must update their Composer constraints.
 - **No new runtime dependency.** PSR interfaces are suggested, not required, so the primitives keep working in
   projects without PSR-7.
 - **Reasons are enums, responses are generic.** `CsrfFailureReason` and `VerificationStatus` serve logs and

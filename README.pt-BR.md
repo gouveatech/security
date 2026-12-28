@@ -1,9 +1,9 @@
 # GouveaTech Security
 
 Biblioteca pequena e independente de frameworks para segurança em PHP 8.1+,
-sem dependências de terceiros em tempo de execução. Esta é uma **prévia**: a
-`0.1.0` está publicada e a `0.1.1` é candidata em auditoria independente. A API
-pública ainda pode mudar antes da 1.0; a `0.1.1` apenas acrescenta à `0.1.0`.
+sem dependências de terceiros em tempo de execução. A versão `0.2.0` é source-available; a
+`0.1.1` publicada continua sob os termos MIT originais. Como as versões são `0.x`, a API
+pública ainda pode evoluir antes da `1.0.0`.
 
 - Código-fonte: <https://github.com/gouveatech/security>
 - Packagist: <https://packagist.org/packages/gouveatech/security>
@@ -13,7 +13,7 @@ pública ainda pode mudar antes da 1.0; a `0.1.1` apenas acrescenta à `0.1.0`.
 Instale o pacote oficial pelo Packagist:
 
 ```sh
-composer require gouveatech/security
+composer require gouveatech/security:^0.2.0
 ```
 
 A página do pacote é <https://packagist.org/packages/gouveatech/security>.
@@ -248,3 +248,7 @@ O workflow do GitHub Actions executa essas verificações no PHP 8.1 a 8.5, em
 Ubuntu e Windows, instala o pacote em consumidores Composer isolados com e sem
 os pacotes PSR e roda a integração com a candidata `gouveatech/session` e os
 pacotes publicados do framework.
+
+## Licença
+
+O release 0.2.0 é source-available sob a licença MIT, a Commons Clause 1.0 e o adendo GouveaTech de integração comercial e atribuição 1.0. Permite uso, estudo, modificação, redistribuição gratuita e integração em software comercial e SaaS pago com funcionalidade independente substancial, inclusive quando a biblioteca contribui substancialmente para o valor do produto. Continua restrita a venda ou hospedagem da própria biblioteca ou de pacote renomeado ou alterado superficialmente que seja essencialmente equivalente. Preserve os avisos originais e identifique corretamente a autoria. O release 0.1.1 continua sob os termos originais. Esta não é uma licença Open Source aprovada pela OSI. Consulte [LICENSE](LICENSE).

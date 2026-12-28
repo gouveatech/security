@@ -121,7 +121,7 @@ ID rotation after authentication changes, and server-side authorization.
 
 ## Known limitations
 
-- The `0.1.x` API is a preview and may change.
+- The `0.x` API may evolve before `1.0.0`.
 - CSRF tokens and signed URLs are not single-use; replay protection requires an
   application-side shared store with atomic consumption.
 - Duplicate CSRF parameters are invisible in multipart, non-seekable or bodies
