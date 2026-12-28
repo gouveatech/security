@@ -125,7 +125,7 @@ try {
             }
         }
     }
-    foreach (['gouveatech/authentication' => '0.1.1', 'gouveatech/form-builder' => '0.1.0'] as $name => $expectedVersion) {
+    foreach (['gouveatech/authentication' => '0.1.1', 'gouveatech/form-builder' => '0.1.1'] as $name => $expectedVersion) {
         $package = $lockedPackages[$name] ?? null;
         if (!is_array($package) || ltrim($package['version'], 'v') !== $expectedVersion) {
             failCheck('The integrated consumer did not resolve the expected public stable version: ' . $name);
